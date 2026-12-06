@@ -1,0 +1,40 @@
+# Local PostgreSQL for Testry. Bound to this machine only.
+# Port 5433 keeps it separate from SmartKB on 5432.
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: testpilot
+      POSTGRES_PASSWORD: testpilot_dev
+      POSTGRES_DB: testpilot
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - testpilot-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U testpilot -d testpilot"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: ./backend
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://testpilot:testpilot_dev@postgres:5432/testpilot
+    ports:
+      - "127.0.0.1:8010:8010"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  web:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:5174:80"
+    depends_on:
+      - api
+
+volumes:
+  testpilot-pg:
